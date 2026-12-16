@@ -1,0 +1,69 @@
+{
+  "file": "index.html",
+  "results": [
+    {
+      "label": "pure math neutral points and mirrored angle sign unchanged",
+      "status": "PASS"
+    },
+    {
+      "label": "age validation: 1m-216m inclusive, no decimal/overflow",
+      "status": "PASS"
+    },
+    {
+      "label": "invalid coincident / out-of-bounds landmarks rejected",
+      "status": "PASS"
+    },
+    {
+      "label": "new exam clears patient identity and result",
+      "status": "PASS"
+    },
+    {
+      "label": "report and saved record name encoded, no injected HTML",
+      "status": "PASS"
+    },
+    {
+      "label": "CSV escaping and spreadsheet formula protection",
+      "status": "PASS"
+    },
+    {
+      "label": "saving on storage error does not claim saved",
+      "status": "PASS"
+    },
+    {
+      "label": "saved record survives reload and de-duplicates save clicks",
+      "status": "PASS"
+    },
+    {
+      "label": "old valid storage survives a new save",
+      "status": "PASS"
+    },
+    {
+      "label": "malformed or mixed legacy storage is never overwritten",
+      "status": "PASS"
+    },
+    {
+      "label": "backend search restores focus and cursor on rerender",
+      "status": "PASS"
+    },
+    {
+      "label": "X-ray side-by-side preserves upload and switch listeners",
+      "status": "PASS"
+    },
+    {
+      "label": "invalid nonimage input provides error feedback",
+      "status": "PASS"
+    },
+    {
+      "label": "AI import rejection gracefully falls back to manual",
+      "status": "PASS"
+    },
+    {
+      "label": "mock successful AI six points and state consistency",
+      "status": "PASS"
+    },
+    {
+      "label": "AI async completion cannot restore a reset patient",
+      "status": "PASS"
+    }
+  ]
+}

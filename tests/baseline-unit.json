@@ -1,0 +1,80 @@
+{
+  "file": "index.original.html",
+  "results": [
+    {
+      "label": "pure math neutral points and mirrored angle sign unchanged",
+      "status": "PASS"
+    },
+    {
+      "label": "age validation: 1m-216m inclusive, no decimal/overflow",
+      "status": "FAIL",
+      "e": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(a.validAge)\n"
+    },
+    {
+      "label": "invalid coincident / out-of-bounds landmarks rejected",
+      "status": "FAIL",
+      "e": "TypeError: a.validPoints is not a function"
+    },
+    {
+      "label": "new exam clears patient identity and result",
+      "status": "FAIL",
+      "e": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '=SUM(1,2) <img src=x onerror=\"window.evil=1\">'\n- ''\n"
+    },
+    {
+      "label": "report and saved record name encoded, no injected HTML",
+      "status": "FAIL",
+      "e": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(!allHtml(w).includes('<img src=x onerror'))\n"
+    },
+    {
+      "label": "CSV escaping and spreadsheet formula protection",
+      "status": "FAIL",
+      "e": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(txt.includes(`\"'=SUM(1,2) <img src=x onerror=\"\"window.evil=1\"\">\"`))\n"
+    },
+    {
+      "label": "saving on storage error does not claim saved",
+      "status": "FAIL",
+      "e": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\ntrue !== false\n"
+    },
+    {
+      "label": "saved record survives reload and de-duplicates save clicks",
+      "status": "PASS"
+    },
+    {
+      "label": "old valid storage survives a new save",
+      "status": "PASS"
+    },
+    {
+      "label": "malformed or mixed legacy storage is never overwritten",
+      "status": "FAIL",
+      "e": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ '[{\"id\":\"1797424083598\",\"dt\":\"2026/12/16\",\"nm\":\"=SUM(1,2) <img src=x onerror=\\\\\"window."
+    },
+    {
+      "label": "backend search restores focus and cursor on rerender",
+      "status": "FAIL",
+      "e": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(after.focused)\n"
+    },
+    {
+      "label": "X-ray side-by-side preserves upload and switch listeners",
+      "status": "FAIL",
+      "e": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(single)\n"
+    },
+    {
+      "label": "invalid nonimage input provides error feedback",
+      "status": "FAIL",
+      "e": "AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:\n\n  assert(alerts.some(m=>m.includes('图片')))\n"
+    },
+    {
+      "label": "AI import rejection gracefully falls back to manual",
+      "status": "PASS"
+    },
+    {
+      "label": "mock successful AI six points and state consistency",
+      "status": "PASS"
+    },
+    {
+      "label": "AI async completion cannot restore a reset patient",
+      "status": "FAIL",
+      "e": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n\n'result' !== 'upload'\n"
+    }
+  ]
+}

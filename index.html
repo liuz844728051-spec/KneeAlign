@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="KneeAlign">
@@ -59,12 +59,25 @@ input[type=number]{-moz-appearance:textfield}
 <body>
 <div id="app"></div>
 <script type="module">
-import{PoseLandmarker,FilesetResolver}from"https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs";
+
 
 /* ═══ MediaPipe ═══ */
-let PL=null,PLing=false,PLok=false;
-async function initPL(cb){if(PLok&&PL)return PL;if(PLing)return null;PLing=true;try{cb?.("加载引擎…");const v=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");cb?.("下载模型…");PL=await PoseLandmarker.createFromOptions(v,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task",delegate:"GPU"},runningMode:"IMAGE",numPoses:1});PLok=true;return PL}catch(e){console.error(e);return null}finally{PLing=false}}
-async function det(img){const p=await initPL();if(!p)return null;try{const r=p.detect(img);return r.landmarks?.[0]||null}catch{return null}}
+let PL=null,PLPromise=null;
+async function initPL(cb){
+  if(PL)return PL;
+  if(!PLPromise)PLPromise=(async()=>{
+    try{
+      cb?.("加载引擎…");
+      const {PoseLandmarker,FilesetResolver}=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs");
+      const v=await FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
+      cb?.("下载模型…");
+      const opts={baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task",delegate:"GPU"},runningMode:"IMAGE",numPoses:1};
+      PL=await PoseLandmarker.createFromOptions(v,opts);
+      return PL;
+    }catch(e){console.warn("AI 模型加载失败",e);return null}finally{PLPromise=null}
+  })();
+  return PLPromise;
+}
 const MP={leftHip:23,leftKnee:25,leftAnkle:27,rightHip:24,rightKnee:26,rightAnkle:28};
 
 /* ═══ Normative ═══ */
@@ -97,15 +110,29 @@ const LC={green:["rgba(34,197,94,.08)","rgba(34,197,94,.25)","#22c55e"],yellow:[
 function ncSvg(am,lT,rT){const W=340,H=155,pL=42,pR=10,pT=12,pB=24,ax=a=>pL+(a/216)*(W-pL-pR),ay=v=>pT+((20-v)/40)*(H-pT-pB);let s=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:400px;display:block;margin:0 auto"><line x1="${pL}" y1="${ay(0)}" x2="${W-pR}" y2="${ay(0)}" stroke="#253050" stroke-width="1" stroke-dasharray="4,3"/>`;[10,-10].forEach(v=>{s+=`<line x1="${pL}" y1="${ay(v)}" x2="${W-pR}" y2="${ay(v)}" stroke="#151e35" stroke-width=".5"/>`});let u2="",d2="",u1="",d1="",m="";NM.forEach((n,i)=>{const p=i?"L":"M";u2+=`${p}${ax(n.m).toFixed(1)},${ay(n.u+2*n.s).toFixed(1)} `;u1+=`${p}${ax(n.m).toFixed(1)},${ay(n.u+n.s).toFixed(1)} `;m+=`${p}${ax(n.m).toFixed(1)},${ay(n.u).toFixed(1)} `});[...NM].reverse().forEach(n=>{d2+=`L${ax(n.m).toFixed(1)},${ay(n.u-2*n.s).toFixed(1)} `;d1+=`L${ax(n.m).toFixed(1)},${ay(n.u-n.s).toFixed(1)} `});s+=`<path d="${u2}${d2}Z" fill="#38bdf8" opacity=".07"/><path d="${u1}${d1}Z" fill="#38bdf8" opacity=".1"/><path d="${m}" fill="none" stroke="#38bdf8" stroke-width="1.8"/>`;s+=`<text x="${pL-3}" y="${ay(0)+3}" text-anchor="end" fill="#7a8baa" font-size="7">0°</text><text x="${pL-3}" y="${ay(10)+3}" text-anchor="end" fill="#7a8baa" font-size="6">10°外翻</text><text x="${pL-3}" y="${ay(-10)+3}" text-anchor="end" fill="#7a8baa" font-size="6">10°内翻</text>`;[0,24,48,72,96,120,168,216].forEach(v=>{s+=`<text x="${ax(v)}" y="${H-1}" text-anchor="middle" fill="#7a8baa" font-size="6">${v<24?v+'月':v/12+'岁'}</text>`});if(am>0)s+=`<line x1="${ax(am)}" y1="${pT}" x2="${ax(am)}" y2="${H-pB}" stroke="#facc15" stroke-width="1" stroke-dasharray="3,2" opacity=".5"/>`;if(lT!=null&&am>0)s+=`<circle cx="${ax(am)-3}" cy="${ay(lT)}" r="4" fill="#38bdf8" stroke="#fff" stroke-width="1.2"/>`;if(rT!=null&&am>0)s+=`<circle cx="${ax(am)+3}" cy="${ay(rT)}" r="4" fill="#f472b6" stroke="#fff" stroke-width="1.2"/>`;return s+`</svg>`}
 
 /* ═══ Storage ═══ */
-const LS={get(){try{return JSON.parse(localStorage.getItem("kr3")||"[]")}catch{return[]}},set(r){try{localStorage.setItem("kr3",JSON.stringify(r))}catch{}}};
+const validRecord=x=>x&&typeof x==="object"&&Number.isFinite(x.lt)&&Number.isFinite(x.rt)&&Number.isFinite(x.am);
+const LS={
+  issue:false,
+  get(){try{const r=JSON.parse(localStorage.getItem("kr3")||"[]");LS.issue=!Array.isArray(r)||r.some(x=>!validRecord(x));return Array.isArray(r)?r.filter(validRecord):[]}catch{LS.issue=true;return[]}},
+  set(r){try{
+    // Never silently replace malformed or legacy storage with a filtered list.
+    const current=JSON.parse(localStorage.getItem("kr3")||"[]");
+    if(!Array.isArray(current)||current.some(x=>!validRecord(x)))throw new Error("invalid records");
+    localStorage.setItem("kr3",JSON.stringify(r));LS.issue=false;return true
+  }catch{LS.issue=true;alert("保存失败：已有记录异常或浏览器本地存储不可用。原始存储不会被覆盖。请先备份数据，再处理异常。");return false}}
+};
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let aiRun=0,swipeTip=(()=>{try{return !!localStorage.getItem("swipe-tip")}catch{return false}})();
 
 /* ═══ State ═══ */
 const S={page:"splash",tab:"assess",step:"upload",img:null,iw:0,ih:0,dw:0,dh:0,pts:{},ay:"",am:"",sex:"M",name:"",res:null,ov:true,man:false,ms:0,aiErr:false,rpt:false,saved:false,aiMsg:"",recs:LS.get(),as:"",asel:null,xray:null,xcomp:false};
 const set=p=>{Object.assign(S,p);R()};
-const rst=()=>set({step:"upload",img:null,pts:{},res:null,aiErr:false,man:false,ms:0,rpt:false,saved:false,aiMsg:""});
-function gAM(){return(parseInt(S.ay)||0)*12+(parseInt(S.am)||0)}
+const rst=()=>{aiRun++;set({step:"upload",img:null,iw:0,ih:0,dw:0,dh:0,pts:{},res:null,aiErr:false,man:false,ms:0,rpt:false,saved:false,aiMsg:"",name:"",ay:"",am:"",sex:"M",ov:true})};
+function gAM(){return Number(S.ay||0)*12+Number(S.am||0)}
+function validAge(){const y=Number(S.ay||0),m=Number(S.am||0),a=y*12+m;return Number.isInteger(y)&&Number.isInteger(m)&&y>=0&&y<=18&&m>=0&&m<=11&&a>=1&&a<=216}
 function gAS(){const a=gAM();return a>=12?`${Math.floor(a/12)}岁${a%12?a%12+'月':''}`:`${a}个月`}
 function gD(){return new Date().toLocaleDateString("zh-CN")}
+function validPoints(p){return LM.every(l=>p[l.k]&&Number.isFinite(p[l.k].x)&&Number.isFinite(p[l.k].y)&&p[l.k].x>=0&&p[l.k].x<=S.iw&&p[l.k].y>=0&&p[l.k].y<=S.ih)&&["left","right"].every(side=>{const h=p[side+"Hip"],k=p[side+"Knee"],a=p[side+"Ankle"];return Math.hypot(h.x-k.x,h.y-k.y)>0&&Math.hypot(a.x-k.x,a.y-k.y)>0})}
 function comp(p){const a=gAM(),lT=calcTFA(p.leftHip,p.leftKnee,p.leftAnkle,"left"),rT=calcTFA(p.rightHip,p.rightKnee,p.rightAnkle,"right"),lD=dg(lT,a),rD=dg(rT,a);return{lT,rT,lD,rD,tx:gtx(lT,rT,lD,rD,a)}}
 
 /* ═══ Annotated photo canvas (reused for display & PDF) ═══ */
@@ -168,9 +195,9 @@ function R(){
   ));
   const w=E("div",{cls:"wrap"});app.append(w);
   // ★ 滑动提示
-  if(!localStorage.getItem("swipe-tip")){
+  if(!swipeTip){
     const tip=E("div",{style:{textAlign:"center",fontSize:"9px",color:"var(--dim)",padding:"4px 0",marginBottom:"4px"},html:"← 左右滑动切换标签 →"});
-    tip.addEventListener("click",()=>{localStorage.setItem("swipe-tip","1");tip.remove()});
+    tip.addEventListener("click",()=>{swipeTip=true;try{localStorage.setItem("swipe-tip","1")}catch{}tip.remove()});
     w.append(tip);
   }
   if(S.tab==="assess"){if(S.step==="upload")rUpload(w);else if(S.step==="age")rAge(w);else if(S.step==="analyzing")rAna(w);else if(S.step==="result")rRes(w)}
@@ -198,7 +225,8 @@ function rUpload(w){
   d.append(E("div",{cls:"cd",style:{padding:"8px 6px"},html:`<div style="font-size:10px;font-weight:600;text-align:center;margin-bottom:3px">📊 Salenius & Vankka 发育曲线</div>${ncSvg(0)}`}));
   w.append(d);
 }
-function onFile(e){const f=e.target.files?.[0];if(!f)return;const r=new FileReader();r.onload=ev=>{const img=new Image();img.onload=()=>set({img:ev.target.result,iw:img.width,ih:img.height,pts:{},res:null,aiErr:false,man:false,rpt:false,saved:false,step:"age"});img.src=ev.target.result};r.readAsDataURL(f)}
+function readImage(f){return new Promise((resolve,reject)=>{if(f.type&&!f.type.startsWith("image/"))return reject(new Error("请选择图片文件"));const r=new FileReader();r.onerror=()=>reject(new Error("无法读取图片"));r.onload=()=>{const img=new Image();img.onerror=()=>reject(new Error("图片无法解码，请选择支持的图片格式"));img.onload=()=>resolve({src:r.result,width:img.naturalWidth,height:img.naturalHeight});img.src=r.result};r.readAsDataURL(f)})}
+async function onFile(e){const f=e.target.files?.[0];if(!f)return;const token=++aiRun;try{const img=await readImage(f);if(token!==aiRun)return;set({img:img.src,iw:img.width,ih:img.height,pts:{},res:null,aiErr:false,man:false,ms:0,rpt:false,saved:false,step:"age",name:"",ay:"",am:"",sex:"M",ov:true})}catch(err){alert(err.message);e.target.value=""}}
 
 /* ═══ Age (修复: 实时更新按钮) ═══ */
 function rAge(w){
@@ -214,30 +242,38 @@ function rAge(w){
   cd.append(sr);
   cd.append(E("div",{id:"age-hint",style:{borderRadius:"8px",padding:"6px 10px",fontSize:"10px",marginBottom:"10px"}}));
   const btns=E("div",{style:{display:"flex",gap:"6px"}});
-  btns.append(E("button",{cls:"btn bo",style:{flex:".8"},onClick:()=>set({step:"upload",img:null})},"↩ 返回"),E("button",{id:"ai-btn",cls:"btn bp",style:{flex:"1.2"},onClick:()=>{if(gAM()>=1)runAI()}},"🔍 AI检测"),E("button",{id:"man-btn",cls:"btn ba",style:{flex:"1"},onClick:()=>{if(gAM()>=1)set({step:"result",man:true,ms:0,aiErr:false})}},"✋ 手动"));
+  btns.append(E("button",{cls:"btn bo",style:{flex:".8"},onClick:()=>set({step:"upload",img:null})},"↩ 返回"),E("button",{id:"ai-btn",cls:"btn bp",style:{flex:"1.2"},onClick:()=>{if(validAge())runAI()}},"🔍 AI检测"),E("button",{id:"man-btn",cls:"btn ba",style:{flex:"1"},onClick:()=>{if(validAge())set({step:"result",man:true,ms:0,pts:{},res:null,aiErr:false,saved:false})}},"✋ 手动"));
   cd.append(btns);d.append(cd);w.append(d);setTimeout(updAge,0);
 }
-function updAge(){const am=gAM(),h=document.getElementById("age-hint"),ab=document.getElementById("ai-btn"),mb=document.getElementById("man-btn");if(h){if(am>0){const n=gn(am);h.style.background="rgba(56,189,248,.06)";h.style.color="var(--accent)";h.textContent=`正常范围: ${(n.u-2*n.s).toFixed(0)}°~${(n.u+2*n.s).toFixed(0)}°（均值${n.u.toFixed(0)}°）`}else{h.style.background="rgba(251,146,60,.06)";h.style.color="var(--orange)";h.textContent="请输入年龄"}}if(ab)ab.className=am>=1?"btn bp":"btn bdim";if(mb)mb.className=am>=1?"btn ba":"btn bdim"}
+function updAge(){const am=gAM(),h=document.getElementById("age-hint"),ab=document.getElementById("ai-btn"),mb=document.getElementById("man-btn");if(h){if(validAge()){const n=gn(am);h.style.background="rgba(56,189,248,.06)";h.style.color="var(--accent)";h.textContent=`正常范围: ${(n.u-2*n.s).toFixed(0)}°~${(n.u+2*n.s).toFixed(0)}°（均值${n.u.toFixed(0)}°）`}else{h.style.background="rgba(251,146,60,.06)";h.style.color="var(--orange)";h.textContent="请输入有效年龄：1个月至18岁整，月为0–11的整数"}}if(ab){ab.className=validAge()?"btn bp":"btn bdim";ab.disabled=!validAge()}if(mb){mb.className=validAge()?"btn ba":"btn bdim";mb.disabled=!validAge()}}
 
 /* ═══ AI ═══ */
 async function runAI(){
-  set({step:"analyzing",aiErr:false,aiMsg:"初始化…"});
-  const imgEl=new Image();imgEl.crossOrigin="anonymous";
-  await new Promise((r,j)=>{imgEl.onload=r;imgEl.onerror=j;imgEl.src=S.img});
-  const pl=await initPL(m=>{S.aiMsg=m;const el=document.getElementById("ai-msg");if(el)el.textContent=m});
-  if(!pl){set({aiErr:true,step:"result",man:true,ms:0,aiMsg:"模型加载失败，请手动标注"});return}
-  S.aiMsg="分析…";const el=document.getElementById("ai-msg");if(el)el.textContent="分析…";
-  const lm=await det(imgEl);
-  if(lm){const pts={};let ok=true;for(const l of LM){const p=lm[MP[l.k]];if(!p||p.visibility<0.1){ok=false;break}pts[l.k]={x:p.x*S.iw,y:p.y*S.ih}}
-    if(ok){set({pts,res:comp(pts),step:"result",man:false});return}}
-  set({aiErr:true,step:"result",man:true,ms:0,aiMsg:"未能识别，请手动标注"});
+  if(!validAge()||!S.img)return;
+  const token=++aiRun;
+  const active=()=>token===aiRun&&S.step==="analyzing";
+  set({step:"analyzing",aiErr:false,aiMsg:"初始化…",pts:{},res:null,man:false,ms:0,saved:false});
+  const fallback=msg=>{if(active())set({aiErr:true,step:"result",man:true,ms:0,aiMsg:msg})};
+  let timeout;
+  try{
+    const imgEl=new Image();
+    await new Promise((r,j)=>{imgEl.onload=r;imgEl.onerror=j;imgEl.src=S.img});
+    if(!active())return;
+    const pl=await Promise.race([initPL(m=>{if(active()){S.aiMsg=m;const el=document.getElementById("ai-msg");if(el)el.textContent=m}}),new Promise(r=>{timeout=setTimeout(()=>r(null),30000)})]);
+    if(!active())return;
+    if(!pl){fallback("模型加载失败或超时，请手动标注");return}
+    const lm=pl.detect(imgEl).landmarks?.[0];
+    if(lm){const pts={};let ok=true;for(const l of LM){const p=lm[MP[l.k]];if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.visibility)||p.visibility<0.1){ok=false;break}pts[l.k]={x:p.x*S.iw,y:p.y*S.ih}}
+      if(ok&&validPoints(pts)&&active()){set({pts,res:comp(pts),step:"result",man:false});return}}
+    fallback("未能识别有效标注，请手动标注");
+  }catch(e){fallback("AI识别失败，请手动标注")}finally{clearTimeout(timeout)}
 }
 
 function rAna(w){
   const d=E("div",{style:{textAlign:"center",padding:"40px 20px"}});
   d.innerHTML=`<div style="width:48px;height:48px;margin:0 auto 12px;border:3px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite"></div><div style="font-size:14px;font-weight:600">AI识别中…</div><div id="ai-msg" style="font-size:10px;color:var(--dim);margin-top:4px;animation:pulse 1.5s infinite">${S.aiMsg}</div>`;
   const btns=E("div",{style:{display:"flex",gap:"8px",justifyContent:"center",marginTop:"20px"}});
-  btns.append(E("button",{cls:"btn bo",style:{fontSize:"11px"},onClick:rst},"↩ 重新拍照"),E("button",{cls:"btn ba",style:{fontSize:"11px"},onClick:()=>set({step:"result",man:true,ms:0,aiErr:true,aiMsg:"请手动标注"})},"✋ 手动"));
+  btns.append(E("button",{cls:"btn bo",style:{fontSize:"11px"},onClick:rst},"↩ 重新拍照"),E("button",{cls:"btn ba",style:{fontSize:"11px"},onClick:()=>{aiRun++;set({step:"result",man:true,ms:0,aiErr:true,aiMsg:"请手动标注"})}},"✋ 手动"));
   d.append(btns);w.append(d);
 }
 
@@ -245,7 +281,7 @@ function rAna(w){
 function rRes(w){
   const wrap=E("div",{cls:"fi",id:"rw"});
   const top=E("div",{style:{display:"flex",gap:"5px",marginBottom:"8px",flexWrap:"wrap"}});
-  top.append(E("button",{cls:"btn bo",style:{fontSize:"10px",padding:"6px 10px"},onClick:rst},"📷 重拍"),E("button",{cls:"btn bo",style:{fontSize:"10px",padding:"6px 10px"},onClick:()=>set({step:"age",res:null,rpt:false})},"↩ 改信息"));
+  top.append(E("button",{cls:"btn bo",style:{fontSize:"10px",padding:"6px 10px"},onClick:rst},"📷 重拍"),E("button",{cls:"btn bo",style:{fontSize:"10px",padding:"6px 10px"},onClick:()=>set({step:"age",res:null,rpt:false,saved:false})},"↩ 改信息"));
   if(S.man||Object.keys(S.pts).length<6)top.append(E("button",{cls:"btn ba",style:{fontSize:"10px",padding:"6px 10px"},onClick:()=>set({man:true,ms:0,pts:{},res:null,rpt:false})},"✋ 重标注"));
   wrap.append(top);
   if(S.aiErr)wrap.append(E("div",{style:{background:"rgba(251,146,60,.1)",border:"1px solid rgba(251,146,60,.25)",borderRadius:"10px",padding:"8px 10px",marginBottom:"8px",fontSize:"11px",color:"var(--orange)"}},`⚠️ ${S.aiMsg||"请手动标注"}`));
@@ -253,7 +289,7 @@ function rRes(w){
   const ic=E("div",{cls:"cd",style:{padding:"8px"}});
   const tb=E("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:"4px",gap:"3px"}});
   const tl=E("div",{style:{display:"flex",gap:"4px"}});
-  tl.append(E("button",{cls:"btn",style:{padding:"2px 6px",borderRadius:"5px",fontSize:"9px",background:S.ov?"rgba(56,189,248,.12)":"transparent",border:`1px solid ${S.ov?"var(--accent)":"#253050"}`,color:S.ov?"var(--accent)":"var(--dim)"},onClick:()=>{S.ov=!S.ov;rOv()}},S.ov?"隐藏":"显示"));
+  tl.append(E("button",{cls:"btn",style:{padding:"2px 6px",borderRadius:"5px",fontSize:"9px",background:S.ov?"rgba(56,189,248,.12)":"transparent",border:`1px solid ${S.ov?"var(--accent)":"#253050"}`,color:S.ov?"var(--accent)":"var(--dim)"},onClick:()=>set({ov:!S.ov})},S.ov?"隐藏":"显示"));
   if(!S.man&&Object.keys(S.pts).length===6)tl.append(E("button",{cls:"btn",style:{padding:"2px 6px",borderRadius:"5px",fontSize:"9px",border:"1px solid #253050",color:"var(--dim)",background:"0"},onClick:()=>set({man:true,ms:0,pts:{},res:null,rpt:false})},"✋ 重标注"));
   tb.append(tl);
   if(!S.man&&Object.keys(S.pts).length===6)tb.append(E("span",{style:{fontSize:"8px",color:"var(--green)"}},"✓ 拖动精调"));
@@ -268,7 +304,7 @@ function rRes(w){
   const ia=E("div",{id:"ia",style:{position:"relative",margin:"0 auto",cursor:S.man?"crosshair":"default",touchAction:"none",userSelect:"none",overflow:"visible",background:"#000",borderRadius:"4px"}});
   const imgEl=E("img",{id:"mi",src:S.img,draggable:"false",style:{display:"block",borderRadius:"4px",maxWidth:"100%"}});
   imgEl.onload=()=>{calcSz();rOv()};
-  ia.addEventListener("click",e=>{if(!S.man||S.ms>=6||!S.dw)return;const r=ia.getBoundingClientRect();const cx=e.clientX-r.left,cy=e.clientY-r.top;if(cx<0||cy<0||cx>S.dw||cy>S.dh)return;S.pts[LM[S.ms].k]={x:(cx/S.dw)*S.iw,y:(cy/S.dh)*S.ih};if(S.ms<5){S.ms++;R()}else{S.man=false;S.res=comp(S.pts);R()}});
+  ia.addEventListener("click",e=>{if(!S.man||S.ms>=6||!S.dw)return;const r=ia.getBoundingClientRect();const cx=e.clientX-r.left,cy=e.clientY-r.top;if(cx<0||cy<0||cx>S.dw||cy>S.dh)return;S.pts[LM[S.ms].k]={x:(cx/S.dw)*S.iw,y:(cy/S.dh)*S.ih};if(S.ms<5){S.ms++;R()}else{if(!validPoints(S.pts)){alert("髋、膝、踝标注无效，请重新标注。");set({pts:{},ms:0,res:null});return}S.man=false;S.res=comp(S.pts);R()}});
   ia.append(imgEl);ic.append(ia);wrap.append(ic);
   
   if(S.res&&!S.rpt)rQR(wrap);
@@ -295,11 +331,11 @@ function rOv(){
     const dot=document.createElement("div");dot.className="ov dot";
     dot.style.cssText=`left:${dp.x-14}px;top:${dp.y-14}px;background:radial-gradient(circle at 40% 35%,${lm.c},${lm.c}99);box-shadow:0 0 8px ${lm.c}40;${!canDrag?"pointer-events:none;cursor:crosshair":""}`;
     dot.textContent=lm.s;
-    if(canDrag){dot.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();dot.classList.add("on");dot.style.boxShadow=`0 0 0 5px ${lm.c}30,0 0 16px ${lm.c}50`;
+    if(canDrag){dot.addEventListener("pointerdown",e=>{e.preventDefault();e.stopPropagation();const prior={...S.pts[lm.k]};dot.classList.add("on");dot.style.boxShadow=`0 0 0 5px ${lm.c}30,0 0 16px ${lm.c}50`;
       const mag=document.createElement("div");mag.className="ov mag";mag.id="mag";const mi=document.createElement("div");mi.style.cssText=`width:${S.dw*3}px;height:${S.dh*3}px;background-image:url(${S.img});background-size:${S.dw*3}px ${S.dh*3}px;position:absolute`;mag.append(mi);ia.append(mag);
       const onM=me=>{const r=ia.getBoundingClientRect();const px=me.touches?me.touches[0].clientX:me.clientX,py=me.touches?me.touches[0].clientY:me.clientY;const mx=Math.max(0,Math.min(px-r.left,S.dw)),my=Math.max(0,Math.min(py-r.top,S.dh));S.pts[lm.k]={x:(mx/S.dw)*S.iw,y:(my/S.dh)*S.ih};dot.style.left=(mx-14)+"px";dot.style.top=(my-14)+"px";mag.style.left=Math.min(Math.max(mx-60,0),S.dw-120)+"px";mag.style.top=(my-145)+"px";mi.style.backgroundPosition=`${-(mx*3-60)}px ${-(my*3-60)}px`};
-      const onU=()=>{window.removeEventListener("pointermove",onM);window.removeEventListener("pointerup",onU);document.getElementById("mag")?.remove();if(Object.keys(S.pts).length===6){S.res=comp(S.pts);R()}};
-      window.addEventListener("pointermove",onM);window.addEventListener("pointerup",onU)});}
+      const onU=()=>{window.removeEventListener("pointermove",onM);window.removeEventListener("pointerup",onU);window.removeEventListener("pointercancel",onU);document.getElementById("mag")?.remove();if(!validPoints(S.pts))S.pts[lm.k]=prior;if(validPoints(S.pts)){S.res=comp(S.pts);S.saved=false;R()}};
+      window.addEventListener("pointermove",onM);window.addEventListener("pointerup",onU);window.addEventListener("pointercancel",onU)});}
     ia.append(dot);
   });
 }
@@ -315,10 +351,10 @@ function rRpt(w){
   const rpt=E("div",{cls:"fi"});
   const mk=(t,h)=>E("div",{cls:"cd",html:`<div class="st">${t}</div>${h}`});
   rpt.append(E("div",{cls:"cd",style:{background:"linear-gradient(135deg,rgba(56,189,248,.08),rgba(167,139,250,.08))",textAlign:"center"},html:`<div style="font-size:15px;font-weight:700">📄 KneeAlign 报告</div><div style="font-size:9px;color:var(--dim)">${gD()}</div>`}));
-  rpt.append(mk("一、基本信息",`<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:11px"><div><span style="color:var(--dim)">姓名：</span>${S.name||"—"}</div><div><span style="color:var(--dim)">性别：</span>${S.sex==="M"?"男":"女"}</div><div><span style="color:var(--dim)">年龄：</span>${gAS()}</div><div><span style="color:var(--dim)">日期：</span>${gD()}</div></div>`));
+  rpt.append(mk("一、基本信息",`<div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:11px"><div><span style="color:var(--dim)">姓名：</span>${esc(S.name||"—")}</div><div><span style="color:var(--dim)">性别：</span>${S.sex==="M"?"男":"女"}</div><div><span style="color:var(--dim)">年龄：</span>${gAS()}</div><div><span style="color:var(--dim)">日期：</span>${gD()}</div></div>`));
   rpt.append(mk("二、测量",`<div style="display:flex;gap:6px;margin-bottom:6px">${[{l:"左",t:res.lT,d:res.lD,c:"#38bdf8"},{l:"右",t:res.rT,d:res.rD,c:"#f472b6"}].map(({l,t,d,c})=>`<div style="flex:1;background:rgba(255,255,255,.02);border-radius:8px;border:1px solid var(--border);padding:8px;text-align:center"><div style="font-size:9px;color:var(--dim)">${l}</div><div style="font-size:20px;font-weight:800;color:${c}">${Math.abs(t).toFixed(1)}°</div><div style="font-size:9px;color:var(--dim)">${d.tp}</div><div style="display:inline-block;padding:1px 5px;border-radius:8px;background:${d.cl}18;color:${d.cl};font-size:9px;font-weight:600">${d.lb}</div></div>`).join("")}</div><div style="font-size:10px;background:rgba(255,255,255,.02);border-radius:6px;padding:5px 7px;line-height:1.5">${[["TFA",res.lT.toFixed(1)+"°",res.rT.toFixed(1)+"°"],["正常",`${(n.u-2*n.s).toFixed(0)}°~${(n.u+2*n.s).toFixed(0)}°`,"同左"],["Z值",res.lD.z,res.rD.z],["差值",Math.abs(res.lT-res.rT).toFixed(1)+"°"+(Math.abs(res.lT-res.rT)>5?" ⚠️":"")]].map(r=>`<div style="display:grid;grid-template-columns:${r.length===2?"1fr 2fr":"1fr 1fr 1fr"};gap:2px;padding:1px 0;border-bottom:1px solid rgba(255,255,255,.03)"><div style="color:var(--dim)">${r[0]}</div>${r.length===2?`<div style="text-align:center">${r[1]}</div>`:`<div style="text-align:center">${r[1]}</div><div style="text-align:center">${r[2]}</div>`}</div>`).join("")}</div>`));
   rpt.append(E("div",{cls:"cd",html:`<div class="st">三、曲线</div>${ncSvg(am,res.lT,res.rT)}`}));
-  rpt.append(mk("四、诊断",`<div style="font-size:11px;line-height:1.7">${S.name||"患儿"}，${S.sex==="M"?"男":"女"}，${gAS()}。左TFA ${Math.abs(res.lT).toFixed(1)}°${res.lT<0?"内翻":"外翻"}，右${Math.abs(res.rT).toFixed(1)}°${res.rT<0?"内翻":"外翻"}。Z: 左${res.lD.z}(${res.lD.lb})，右${res.rD.z}(${res.rD.lb})。</div>`));
+  rpt.append(mk("四、诊断",`<div style="font-size:11px;line-height:1.7">${esc(S.name||"患儿")}，${S.sex==="M"?"男":"女"}，${gAS()}。左TFA ${Math.abs(res.lT).toFixed(1)}°${res.lT<0?"内翻":"外翻"}，右${Math.abs(res.rT).toFixed(1)}°${res.rT<0?"内翻":"外翻"}。Z: 左${res.lD.z}(${res.lD.lb})，右${res.rD.z}(${res.rD.lb})。</div>`));
   rpt.append(mk("五、建议",res.tx.map(i=>{const c=LC[i.l]||LC.blue;return`<div style="background:${c[0]};border:1px solid ${c[1]};border-radius:8px;padding:7px 9px;margin-bottom:4px"><div style="font-size:10px;font-weight:700;color:${c[2]};margin-bottom:1px">${i.i} ${i.t}</div><div style="font-size:10px;line-height:1.7;white-space:pre-line">${i.x}</div></div>`}).join("")));
   rpt.append(E("div",{style:{fontSize:"9px",color:"#8a8044",marginBottom:"8px"}},"⚠️ 仅供筛查，不替代X线片。"));
   
@@ -330,7 +366,7 @@ function rRpt(w){
   w.append(rpt);
 }
 
-function doSave(){if(!S.res||S.saved)return;const res=S.res;S.recs=[{id:Date.now()+"",dt:gD(),nm:S.name||"未命名",sx:S.sex,am:gAM(),as:gAS(),lt:+res.lT.toFixed(1),rt:+res.rT.toFixed(1),ld:res.lD.lb,rd:res.rD.lb,lz:res.lD.z,rz:res.rD.z,ltp:res.lD.tp,rtp:res.rD.tp,ls:res.lD.sv,rs:res.rD.sv,ay:+Math.abs(res.lT-res.rT).toFixed(1)},...S.recs];LS.set(S.recs);set({saved:true})}
+function doSave(){if(!S.res||S.saved)return;const res=S.res;const records=[{id:Date.now()+"",dt:gD(),nm:S.name||"未命名",sx:S.sex,am:gAM(),as:gAS(),lt:+res.lT.toFixed(1),rt:+res.rT.toFixed(1),ld:res.lD.lb,rd:res.rD.lb,lz:res.lD.z,rz:res.rD.z,ltp:res.lD.tp,rtp:res.rD.tp,ls:res.lD.sv,rs:res.rD.sv,ay:+Math.abs(res.lT-res.rT).toFixed(1)},...S.recs];if(LS.set(records)){S.recs=records;set({saved:true})}}
 
 /* ═══ ★ 图片导出 - 纯Canvas，零外部依赖 ═══ */
 async function genImg(){
@@ -442,38 +478,41 @@ async function genImg(){
 function rAdmin(w){
   if(S.asel)return rAD(w);
   w.append(E("div",{cls:"cd",style:{background:"linear-gradient(135deg,rgba(56,189,248,.06),rgba(167,139,250,.06))",textAlign:"center"},html:`<div style="font-size:14px;font-weight:700">🏥 医生后台</div><div style="font-size:10px;color:var(--dim)">共 ${S.recs.length} 条</div>`}));
+  if(LS.issue)w.append(E("div",{cls:"cd",style:{fontSize:"11px",color:"var(--orange)"}},"本地存储不可用或部分记录格式异常。原始记录将保留；请先备份数据。"));
   const bar=E("div",{style:{display:"flex",gap:"6px",marginBottom:"8px"}});
-  bar.append(E("input",{cls:"inp",placeholder:"🔍 搜索…",value:S.as,style:{flex:"1",fontSize:"12px"},onInput:e=>set({as:e.target.value})}));
+  bar.append(E("input",{cls:"inp",placeholder:"🔍 搜索…",value:S.as,style:{flex:"1",fontSize:"12px"},onInput:e=>{const cursor=e.target.selectionStart;set({as:e.target.value});const input=document.querySelector("input[placeholder=\"🔍 搜索…\"]");input?.focus();input?.setSelectionRange(cursor,cursor)}}));
   bar.append(E("button",{cls:"btn",style:{padding:"7px 10px",background:S.recs.length?"rgba(34,197,94,.1)":"#151e35",border:`1px solid ${S.recs.length?"rgba(34,197,94,.3)":"#253050"}`,color:S.recs.length?"var(--green)":"var(--dim)",fontSize:"10px",fontWeight:"600",whiteSpace:"nowrap"},onClick:exCSV},"📊 CSV"));
   w.append(bar);
   if(S.recs.length){const st=E("div",{style:{display:"flex",gap:"5px",marginBottom:"8px"}});[{l:"正常",f:r=>r.ls==="normal"&&r.rs==="normal",c:"var(--green)"},{l:"轻度",f:r=>r.ls==="mild"||r.rs==="mild",c:"var(--yellow)"},{l:"中度",f:r=>r.ls==="moderate"||r.rs==="moderate",c:"var(--orange)"},{l:"明显",f:r=>r.ls==="severe"||r.rs==="severe",c:"var(--red)"}].forEach(({l,f,c})=>st.append(E("div",{style:{flex:"1",background:"var(--card)",borderRadius:"7px",border:"1px solid var(--border)",padding:"4px",textAlign:"center"},html:`<div style="font-size:16px;font-weight:800;color:${c}">${S.recs.filter(f).length}</div><div style="font-size:8px;color:var(--dim)">${l}</div>`})));w.append(st)}
-  const fl=S.recs.filter(r=>(r.nm||"").includes(S.as)||(r.dt||"").includes(S.as));
+  const fl=S.recs.filter(r=>String(r.nm||"").includes(S.as)||String(r.dt||"").includes(S.as));
   if(!fl.length){w.append(E("div",{style:{textAlign:"center",padding:"30px 0",color:"var(--dim)"}},S.recs.length?"未找到":"暂无记录"));return}
   fl.forEach(r=>{const ws=["severe","moderate","mild","normal"].find(s=>r.ls===s||r.rs===s)||"normal";const ic={normal:"✅",mild:"⚡",moderate:"🔶",severe:"🔴"},cc={normal:"var(--green)",mild:"var(--yellow)",moderate:"var(--orange)",severe:"var(--red)"};
-    w.append(E("div",{cls:"cd",style:{display:"flex",alignItems:"center",gap:"8px",cursor:"pointer",padding:"10px 12px"},onClick:()=>set({asel:r,xray:null,xcomp:false}),html:`<div style="width:32px;height:32px;border-radius:50%;background:${cc[ws]}15;border:2px solid ${cc[ws]}40;display:flex;align-items:center;justify-content:center;font-size:12px">${ic[ws]}</div><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.nm}</div><div style="font-size:9px;color:var(--dim)">${r.sx==="M"?"男":"女"} · ${r.as} · ${r.dt}</div></div><div style="text-align:right"><div style="font-size:10px"><span style="color:#38bdf8">L${r.lt}°</span> <span style="color:#f472b6">R${r.rt}°</span></div></div><div style="color:var(--dim);font-size:12px">›</div>`}))});
+    w.append(E("div",{cls:"cd",style:{display:"flex",alignItems:"center",gap:"8px",cursor:"pointer",padding:"10px 12px"},onClick:()=>set({asel:r,xray:null,xcomp:false}),html:`<div style="width:32px;height:32px;border-radius:50%;background:${cc[ws]}15;border:2px solid ${cc[ws]}40;display:flex;align-items:center;justify-content:center;font-size:12px">${ic[ws]}</div><div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.nm)}</div><div style="font-size:9px;color:var(--dim)">${r.sx==="M"?"男":"女"} · ${esc(r.as)} · ${esc(r.dt)}</div></div><div style="text-align:right"><div style="font-size:10px"><span style="color:#38bdf8">L${r.lt}°</span> <span style="color:#f472b6">R${r.rt}°</span></div></div><div style="color:var(--dim);font-size:12px">›</div>`}))});
 }
 
 function rAD(w){const r=S.asel,lD=dg(r.lt,r.am),rD=dg(r.rt,r.am);
   w.append(E("button",{cls:"btn bo",style:{marginBottom:"8px",fontSize:"11px"},onClick:()=>set({asel:null})},"← 返回"));
-  w.append(E("div",{cls:"cd",style:{background:"linear-gradient(135deg,rgba(56,189,248,.06),rgba(167,139,250,.06))"},html:`<div style="font-size:15px;font-weight:700">${r.nm}</div><div style="font-size:10px;color:var(--dim)">${r.sx==="M"?"男":"女"} · ${r.as} · ${r.dt}</div>`}));
+  w.append(E("div",{cls:"cd",style:{background:"linear-gradient(135deg,rgba(56,189,248,.06),rgba(167,139,250,.06))"},html:`<div style="font-size:15px;font-weight:700">${esc(r.nm)}</div><div style="font-size:10px;color:var(--dim)">${r.sx==="M"?"男":"女"} · ${esc(r.as)} · ${esc(r.dt)}</div>`}));
   w.append(E("div",{cls:"cd",html:`<div class="st">测量</div><div style="display:flex;gap:6px">${[{l:"左",t:r.lt,d:lD,c:"#38bdf8"},{l:"右",t:r.rt,d:rD,c:"#f472b6"}].map(({l,t,d,c})=>`<div style="flex:1;background:rgba(255,255,255,.02);border-radius:8px;border:1px solid var(--border);padding:7px;text-align:center"><div style="font-size:9px;color:var(--dim)">${l}</div><div style="font-size:20px;font-weight:800;color:${c}">${Math.abs(t).toFixed(1)}°</div><div style="display:inline-block;padding:1px 5px;border-radius:8px;background:${d.cl}18;color:${d.cl};font-size:9px;font-weight:600">${d.lb}</div></div>`).join("")}</div>`}));
   w.append(E("div",{cls:"cd",html:`<div class="st">曲线</div>${ncSvg(r.am,r.lt,r.rt)}`}));
   const xc=E("div",{cls:"cd"});xc.innerHTML=`<div class="st">🦴 X线片对比</div>`;
   const ul=E("label",{cls:"btn ba",style:{fontSize:"10px",cursor:"pointer",marginBottom:"6px"}});ul.textContent="📤 上传X线片";
-  ul.append(E("input",{type:"file",accept:"image/*",style:{display:"none"},onChange:e=>{const f=e.target.files?.[0];if(!f)return;const rd=new FileReader();rd.onload=ev=>set({xray:ev.target.result});rd.readAsDataURL(f)}}));
+  ul.append(E("input",{type:"file",accept:"image/*",style:{display:"none"},onChange:async e=>{const f=e.target.files?.[0];if(!f)return;const record=S.asel;try{const img=await readImage(f);if(S.asel===record)set({xray:img.src})}catch(err){alert(err.message);e.target.value=""}}}));
   xc.append(ul);
   if(S.xray){const tb=E("div",{style:{display:"flex",gap:"5px",marginBottom:"5px"}});tb.append(E("button",{cls:"btn",style:{padding:"3px 8px",fontSize:"9px",background:!S.xcomp?"rgba(56,189,248,.12)":"transparent",border:`1px solid ${!S.xcomp?"var(--accent)":"#253050"}`,color:!S.xcomp?"var(--accent)":"var(--dim)"},onClick:()=>set({xcomp:false})},"单独"),E("button",{cls:"btn",style:{padding:"3px 8px",fontSize:"9px",background:S.xcomp?"rgba(56,189,248,.12)":"transparent",border:`1px solid ${S.xcomp?"var(--accent)":"#253050"}`,color:S.xcomp?"var(--accent)":"var(--dim)"},onClick:()=>set({xcomp:true})},"并排"));xc.append(tb);
-    if(S.xcomp)xc.innerHTML+=`<div style="display:flex;gap:6px"><div style="flex:1;text-align:center"><div style="font-size:9px;color:var(--dim)">📸</div><div style="background:#080c18;border-radius:5px;padding:5px;font-size:11px">L:<b style="color:#38bdf8">${r.lt}°</b> R:<b style="color:#f472b6">${r.rt}°</b></div></div><div style="flex:1"><img src="${S.xray}" style="width:100%;border-radius:5px;max-height:220px;object-fit:contain"></div></div>`;
+    if(S.xcomp)xc.insertAdjacentHTML("beforeend",`<div style="display:flex;gap:6px"><div style="flex:1;text-align:center"><div style="font-size:9px;color:var(--dim)">📸</div><div style="background:#080c18;border-radius:5px;padding:5px;font-size:11px">L:<b style="color:#38bdf8">${r.lt}°</b> R:<b style="color:#f472b6">${r.rt}°</b></div></div><div style="flex:1"><img src="${S.xray}" style="width:100%;border-radius:5px;max-height:220px;object-fit:contain"></div></div>`);
     else xc.append(E("img",{src:S.xray,style:{width:"100%",borderRadius:"5px",maxHeight:"300px",objectFit:"contain"}}));
     xc.append(E("div",{style:{marginTop:"6px",fontSize:"9px",color:"var(--accent)"},html:"💡 偏差3-5°以内可接受"}));}
   w.append(xc);
-  w.append(E("button",{cls:"btn",style:{width:"100%",marginBottom:"16px",fontSize:"10px",padding:"8px",background:"rgba(239,68,68,.06)",border:"1px solid rgba(239,68,68,.15)",color:"var(--red)"},onClick:()=>{if(confirm("删除？")){S.recs=S.recs.filter(x=>x.id!==r.id);LS.set(S.recs);set({asel:null})}}},"🗑 删除"));
+  w.append(E("button",{cls:"btn",style:{width:"100%",marginBottom:"16px",fontSize:"10px",padding:"8px",background:"rgba(239,68,68,.06)",border:"1px solid rgba(239,68,68,.15)",color:"var(--red)"},onClick:()=>{if(confirm("删除？")){const records=S.recs.filter(x=>x.id!==r.id);if(LS.set(records)){S.recs=records;set({asel:null,xray:null,xcomp:false})}}}},"🗑 删除"));
 }
 
-function exCSV(){if(!S.recs.length)return;const h=["日期","姓名","性别","年龄","左TFA","右TFA","左诊断","右诊断","左Z","右Z","差值"];const rs=S.recs.map(r=>[r.dt,r.nm,r.sx==="M"?"男":"女",r.as,r.lt,r.rt,r.ld,r.rd,r.lz,r.rz,r.ay]);const csv="\uFEFF"+[h,...rs].map(r=>r.join(",")).join("\n");const b=new Blob([csv],{type:"text/csv;charset=utf-8"});const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=`KneeAlign_${gD()}.csv`;a.click();URL.revokeObjectURL(u)}
+function csvCell(v){let t=String(v??"");if(typeof v==="string"&&/^[\s]*[=+@-]/.test(t))t="'"+t;return /[",\r\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t}
+function exCSV(){if(!S.recs.length)return;const h=["日期","姓名","性别","年龄","左TFA","右TFA","左诊断","右诊断","左Z","右Z","差值"];const rs=S.recs.map(r=>[r.dt,r.nm,r.sx==="M"?"男":"女",r.as,r.lt,r.rt,r.ld,r.rd,Number(r.lz),Number(r.rz),r.ay]);const csv="\uFEFF"+[h,...rs].map(r=>r.map(csvCell).join(",")).join("\r\n");const b=new Blob([csv],{type:"text/csv;charset=utf-8"});const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=`KneeAlign_${gD()}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 
+window.addEventListener("resize",()=>{calcSz();rOv()});
 R();
-setTimeout(()=>initPL(m=>console.log("Pre:",m)),3000);
+
 </script>
 </body>
 </html>
